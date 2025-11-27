@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gradient Nightfall Chess</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-gradient: radial-gradient(circle at top, #1a1f2b, #05060a 65%);
+      --panel-gradient: linear-gradient(135deg, rgba(45,57,80,0.85), rgba(14,17,26,0.95));
+      --accent: #7c9bff;
+      --accent-strong: #a97cff;
+      --square-light: rgba(255,255,255,0.08);
+      --square-dark: rgba(0,0,0,0.35);
+      --text: #f5f6ff;
+      --square-highlight: rgba(185,233,255,0.35);
+      --square-target: rgba(124,155,255,0.4);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-gradient);
+      color: var(--text);
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .app {
+      width: min(1200px, 100%);
+      background: var(--panel-gradient);
+      border-radius: 24px;
+      padding: clamp(1rem, 2vw, 2rem);
+      box-shadow: 0 25px 90px rgba(0,0,0,0.55);
+      backdrop-filter: blur(14px);
+      display: grid;
+      gap: 1.5rem;
+    }
+    header {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    header h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 3vw, 2.6rem);
+      color: var(--accent);
+    }
+    .subtitle {
+      opacity: 0.75;
+      font-size: 0.95rem;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) minmax(220px, 0.8fr);
+      gap: 1.5rem;
+    }
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    .board-wrapper {
+      background: rgba(255,255,255,0.02);
+      border-radius: 20px;
+      padding: clamp(0.8rem, 2vw, 1.2rem);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+    }
+    .board {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.08);
+      user-select: none;
+    }
+    .square {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1.4rem, 2.8vw, 2.8rem);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+    .square.light { background: var(--square-light); }
+    .square.dark { background: var(--square-dark); }
+    .square.selected {
+      outline: 3px solid var(--accent);
+      outline-offset: -3px;
+    }
+    .square:focus-visible {
+      outline: 3px dashed var(--accent-strong);
+      outline-offset: -3px;
+    }
+    .square.highlight::after {
+      content: "";
+      width: 18%;
+      height: 18%;
+      border-radius: 50%;
+      background: var(--square-highlight);
+    }
+    .square.capture::after {
+      content: "";
+      position: absolute;
+      inset: 12%;
+      border: 3px solid var(--square-target);
+      border-radius: 12px;
+    }
+    .square.last-move {
+      box-shadow: inset 0 0 0 3px rgba(255,255,255,0.12);
+    }
+    .square .piece {
+      pointer-events: none;
+      z-index: 1;
+    }
+    .coords,
+    .file-label {
+      position: absolute;
+      font-size: 0.65rem;
+      opacity: 0.6;
+      pointer-events: none;
+    }
+    .coords { top: 8%; left: 8%; }
+    .file-label { bottom: 8%; right: 8%; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.8rem;
+    }
+    .control-block {
+      background: rgba(0,0,0,0.35);
+      padding: 0.9rem;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    label {
+      font-size: 0.85rem;
+      opacity: 0.8;
+    }
+    select,
+    input {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 0.45rem 0.7rem;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+    }
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 0.55rem 1.2rem;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      flex: 1 1 150px;
+    }
+    button.secondary {
+      background: rgba(255,255,255,0.08);
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+    .status-panel {
+      background: rgba(0,0,0,0.4);
+      border-radius: 16px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
+    }
+    .status-line {
+      font-size: 0.95rem;
+    }
+    .move-list {
+      max-height: 260px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 0.4rem;
+      font-size: 0.9rem;
+    }
+    .move {
+      background: rgba(255,255,255,0.05);
+      border-radius: 10px;
+      padding: 0.45rem 0.6rem;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 10;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal {
+      background: #0f1118;
+      border-radius: 18px;
+      padding: 1.5rem;
+      width: min(600px, 100%);
+      box-shadow: 0 35px 90px rgba(0,0,0,0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .modal h2 {
+      margin: 0;
+      color: var(--accent);
+    }
+    .modal ul {
+      margin: 0;
+      padding-left: 1.2rem;
+      line-height: 1.55;
+    }
+    .modal button {
+      align-self: flex-end;
+      padding-inline: 1.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Gradient Nightfall Chess</h1>
+      <p class="subtitle">Dark-mode chess with gradients, AI sparring, FEN tools, flip view, and a quick guide.</p>
+    </header>
+    <div class="layout">
+      <section class="board-wrapper">
+        <div class="board" id="board" aria-label="Interactive chessboard"></div>
+        <div class="controls">
+          <div class="control-block">
+            <label for="modeSelect">Mode</label>
+            <select id="modeSelect">
+              <option value="human">Human vs Human</option>
+              <option value="ai">Human vs AI</option>
+            </select>
+          </div>
+          <div class="control-block" id="aiControls" hidden>
+            <label for="difficultySelect">AI Difficulty</label>
+            <select id="difficultySelect">
+              <option value="easy">Easy • Random</option>
+              <option value="medium">Medium • Greedy</option>
+              <option value="hard">Hard • Minimax</option>
+            </select>
+            <label for="humanColorSelect">Human Plays</label>
+            <select id="humanColorSelect">
+              <option value="w">White</option>
+              <option value="b">Black</option>
+            </select>
+          </div>
+          <div class="control-block">
+            <label for="fenInput">FEN</label>
+            <input id="fenInput" type="text" placeholder="Enter FEN to load" />
+            <div class="buttons" style="gap:0.4rem;">
+              <button id="copyFEN">Copy FEN</button>
+              <button class="secondary" id="loadFEN">Load FEN</button>
+            </div>
+          </div>
+        </div>
+        <div class="buttons">
+          <button id="flipBoard">Flip Board</button>
+          <button id="resetGame">Reset Game</button>
+          <button id="howToPlay">How to Play</button>
+        </div>
+      </section>
+      <aside class="status-panel">
+        <div class="status-line" id="status">Status: Ready</div>
+        <div class="status-line" id="turn">Turn: White</div>
+        <div class="status-line" id="modeInfo">Mode: Human vs Human</div>
+        <h3>Moves</h3>
+        <div class="move-list" id="moveList"></div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="howToTitle">
+      <h2 id="howToTitle">How to Play Chess</h2>
+      <ul>
+        <li>Each side begins with 16 pieces. White moves first, and turns alternate.</li>
+        <li>Goal: deliver checkmate—threaten the king with capture while no legal escape exists.</li>
+        <li>Pawns move forward, capture diagonally, can advance two squares from their start, capture en passant, and promote on the last rank.</li>
+        <li>Knights move in “L” shapes and hop over pieces. Bishops move diagonally, rooks straight, queens combine both, kings move one square in any direction.</li>
+        <li>Castling: move the king two squares toward a rook, the rook jumps over; only if neither piece moved, no pieces between, and the king doesn’t pass through check.</li>
+        <li>Draws: stalemate, threefold repetition, fifty-move rule, or insufficient mating material.</li>
+        <li>Use “Copy FEN” to share a position or “Load FEN” to set one up instantly.</li>
+        <li>Flip the board for perspective or try AI mode with multiple strengths.</li>
+      </ul>
+      <button id="closeModal">Got it</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const FILES = ['a','b','c','d','e','f','g','h'];
+      const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+      const PIECE_UNICODE = {
+        w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+        b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
+      };
+      const PIECE_LETTERS = { p: 'P', n: 'N', b: 'B', r: 'R', q: 'Q', k: 'K' };
+      const PIECE_NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+      const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+      const KNIGHT_OFFSETS = [-17,-15,-10,-6,6,10,15,17];
+      const BISHOP_DIRS = [-9,-7,7,9];
+      const ROOK_DIRS = [-8,-1,1,8];
+      const QUEEN_DIRS = [...BISHOP_DIRS, ...ROOK_DIRS];
+
+      function indexToSquare(index) {
+        const file = FILES[index % 8];
+        const rank = 8 - Math.floor(index / 8);
+        return `${file}${rank}`;
+      }
+
+      function squareToIndex(square) {
+        if (typeof square !== 'string') throw new Error('Square must be a string.');
+        const trimmed = square.trim().toLowerCase();
+        const match = trimmed.match(/^([a-h])([1-8])$/);
+        if (!match) throw new Error(`Invalid square: ${square}`);
+        const file = FILES.indexOf(match[1]);
+        const rank = parseInt(match[2], 10);
+        return (8 - rank) * 8 + file;
+      }
+
+      function isOnBoard(index) {
+        return index >= 0 && index < 64;
+      }
+
+      function isEdgeBlocked(index, direction) {
+        const file = index % 8;
+        if ((direction === 1 || direction === -7 || direction === 9) && file === 7) return true;
+        if ((direction === -1 || direction === -9 || direction === 7) && file === 0) return true;
+        return false;
+      }
+
+      function isLightSquare(index) {
+        return ((Math.floor(index / 8) + (index % 8)) % 2) === 0;
+      }
+
+      function clonePiece(piece) {
+        return piece ? { type: piece.type, color: piece.color } : null;
+      }
+
+      const CASTLING_PATHS = {
+        w: {
+          k: {
+            kingTo: squareToIndex('g1'),
+            rookFrom: squareToIndex('h1'),
+            rookTo: squareToIndex('f1'),
+            emptySquares: [squareToIndex('f1'), squareToIndex('g1')],
+            safeSquares: [squareToIndex('f1'), squareToIndex('g1')]
+          },
+          q: {
+            kingTo: squareToIndex('c1'),
+            rookFrom: squareToIndex('a1'),
+            rookTo: squareToIndex('d1'),
+            emptySquares: [squareToIndex('d1'), squareToIndex('c1'), squareToIndex('b1')],
+            safeSquares: [squareToIndex('d1'), squareToIndex('c1')]
+          }
+        },
+        b: {
+          k: {
+            kingTo: squareToIndex('g8'),
+            rookFrom: squareToIndex('h8'),
+            rookTo: squareToIndex('f8'),
+            emptySquares: [squareToIndex('f8'), squareToIndex('g8')],
+            safeSquares: [squareToIndex('f8'), squareToIndex('g8')]
+          },
+          q: {
+            kingTo: squareToIndex('c8'),
+            rookFrom: squareToIndex('a8'),
+            rookTo: squareToIndex('d8'),
+            emptySquares: [squareToIndex('d8'), squareToIndex('c8'), squareToIndex('b8')],
+            safeSquares: [squareToIndex('d8'), squareToIndex('c8')]
+          }
+        }
+      };
+
+      const ROOK_STARTS = {
+        w: { k: CASTLING_PATHS.w.k.rookFrom, q: CASTLING_PATHS.w.q.rookFrom },
+        b: { k: CASTLING_PATHS.b.k.rookFrom, q: CASTLING_PATHS.b.q.rookFrom }
+      };
+      const KING_STARTS = { w: squareToIndex('e1'), b: squareToIndex('e8') };
+
+      class ChessEngine {
+        constructor(fen = DEFAULT_FEN) {
+          this.load(fen);
+        }
+
+        load(fenString) {
+          if (typeof fenString !== 'string') throw new Error('FEN must be a string.');
+          const parts = fenString.trim().split(/\s+/);
+          if (parts.length < 4) throw new Error('Incomplete FEN string.');
+          const [boardPart, turnPart, castlingPart, enPassantPart, halfmovePart, fullmovePart] = parts;
+          const rows = boardPart.split('/');
+          if (rows.length !== 8) throw new Error('Invalid board section in FEN.');
+
+          this.board = new Array(64).fill(null);
+          rows.forEach((rowString, rowIdx) => {
+            let col = 0;
+            for (const char of rowString) {
+              if (/\d/.test(char)) {
+                col += parseInt(char, 10);
+              } else {
+                const color = char === char.toUpperCase() ? 'w' : 'b';
+                const type = char.toLowerCase();
+                if (!PIECE_LETTERS[type]) throw new Error(`Invalid piece symbol: ${char}`);
+                const index = rowIdx * 8 + col;
+                this.board[index] = { type, color };
+                col += 1;
+              }
+            }
+            if (col !== 8) throw new Error(`Invalid row ${rowIdx + 1} in FEN.`);
+          });
+
+          this.turn = turnPart === 'b' ? 'b' : 'w';
+          this.castling = { w: { k: false, q: false }, b: { k: false, q: false } };
+          if (castlingPart && castlingPart.includes('K')) this.castling.w.k = true;
+          if (castlingPart && castlingPart.includes('Q')) this.castling.w.q = true;
+          if (castlingPart && castlingPart.includes('k')) this.castling.b.k = true;
+          if (castlingPart && castlingPart.includes('q')) this.castling.b.q = true;
+
+          this.enPassant = enPassantPart && enPassantPart !== '-' ? squareToIndex(enPassantPart) : null;
+
+          this.halfmoveClock = halfmovePart ? parseInt(halfmovePart, 10) : 0;
+          if (!Number.isFinite(this.halfmoveClock) || this.halfmoveClock < 0) throw new Error('Invalid halfmove clock.');
+          this.fullmoveNumber = fullmovePart ? parseInt(fullmovePart, 10) : 1;
+          if (!Number.isFinite(this.fullmoveNumber) || this.fullmoveNumber < 1) throw new Error('Invalid fullmove number.');
+
+          this.history = [];
+          this.positionCounts = new Map();
+          this.lastMove = null;
+          this.recordPosition();
+        }
+
+        reset() {
+          this.load(DEFAULT_FEN);
+        }
+
+        opponent(color) {
+          return color === 'w' ? 'b' : 'w';
+        }
+
+        boardToFenRows() {
+          const rows = [];
+          for (let row = 0; row < 8; row++) {
+            let rowStr = '';
+            let empty = 0;
+            for (let col = 0; col < 8; col++) {
+              const piece = this.board[row * 8 + col];
+              if (!piece) {
+                empty += 1;
+              } else {
+                if (empty) {
+                  rowStr += empty;
+                  empty = 0;
+                }
+                rowStr += piece.color === 'w' ? piece.type.toUpperCase() : piece.type;
+              }
+            }
+            if (empty) rowStr += empty;
+            rows.push(rowStr);
+          }
+          return rows.join('/');
+        }
+
+        castlingToFen() {
+          let str = '';
+          if (this.castling.w.k) str += 'K';
+          if (this.castling.w.q) str += 'Q';
+          if (this.castling.b.k) str += 'k';
+          if (this.castling.b.q) str += 'q';
+          return str || '-';
+        }
+
+        getFen() {
+          const castlingPart = this.castlingToFen();
+          const enPassantPart = this.enPassant !== null ? indexToSquare(this.enPassant) : '-';
+          return `${this.boardToFenRows()} ${this.turn} ${castlingPart} ${enPassantPart} ${this.halfmoveClock} ${this.fullmoveNumber}`;
+        }
+
+        getRepetitionKey() {
+          const enPassantPart = this.enPassant !== null ? indexToSquare(this.enPassant) : '-';
+          return `${this.boardToFenRows()} ${this.turn} ${this.castlingToFen()} ${enPassantPart}`;
+        }
+
+        recordPosition() {
+          const key = this.getRepetitionKey();
+          const count = this.positionCounts.get(key) || 0;
+          this.positionCounts.set(key, count + 1);
+          return key;
+        }
+
+        isThreefoldRepetition() {
+          for (const count of this.positionCounts.values()) {
+            if (count >= 3) return true;
+          }
+          return false;
+        }
+
+        createSnapshot() {
+          return {
+            board: this.board.map(piece => piece ? { ...piece } : null),
+            turn: this.turn,
+            castling: {
+              w: { ...this.castling.w },
+              b: { ...this.castling.b }
+            },
+            enPassant: this.enPassant,
+            halfmoveClock: this.halfmoveClock,
+            fullmoveNumber: this.fullmoveNumber,
+            lastMove: this.lastMove ? { ...this.lastMove } : null
+          };
+        }
+
+        restoreSnapshot(snapshot) {
+          this.board = snapshot.board.map(piece => piece ? { ...piece } : null);
+          this.turn = snapshot.turn;
+          this.castling = {
+            w: { ...snapshot.castling.w },
+            b: { ...snapshot.castling.b }
+          };
+          this.enPassant = snapshot.enPassant;
+          this.halfmoveClock = snapshot.halfmoveClock;
+          this.fullmoveNumber = snapshot.fullmoveNumber;
+          this.lastMove = snapshot.lastMove ? { ...snapshot.lastMove } : null;
+        }
+
+        updateCastlingRights(move, piece) {
+          const color = piece.color;
+          const opponent = this.opponent(color);
+          if (piece.type === 'k') {
+            this.castling[color].k = false;
+            this.castling[color].q = false;
+          }
+          if (piece.type === 'r') {
+            if (move.from === ROOK_STARTS[color].k) this.castling[color].k = false;
+            if (move.from === ROOK_STARTS[color].q) this.castling[color].q = false;
+          }
+          if (move.flags.capture) {
+            const capturedSquare = move.flags.enPassantCapture ? move.capturedSquare : move.to;
+            if (capturedSquare === ROOK_STARTS[opponent].k) this.castling[opponent].k = false;
+            if (capturedSquare === ROOK_STARTS[opponent].q) this.castling[opponent].q = false;
+          }
+        }
+
+        executeMove(move) {
+          const movingPiece = this.board[move.from];
+          if (!movingPiece) throw new Error('No piece on starting square.');
+          this.halfmoveClock += 1;
+          this.enPassant = null;
+
+          if (move.flags.enPassantCapture) {
+            this.board[move.capturedSquare] = null;
+            this.halfmoveClock = 0;
+          } else if (move.flags.capture) {
+            this.board[move.to] = null;
+            this.halfmoveClock = 0;
+          }
+
+          if (movingPiece.type === 'p') {
+            this.halfmoveClock = 0;
+            if (move.flags.doublePawn && Number.isInteger(move.enPassantTarget)) {
+              this.enPassant = move.enPassantTarget;
+            }
+          }
+
+          this.board[move.from] = null;
+          const promotedType = move.promotion || movingPiece.type;
+          this.board[move.to] = { type: promotedType, color: movingPiece.color };
+
+          if (move.flags.castle) {
+            const info = CASTLING_PATHS[movingPiece.color][move.flags.castle];
+            const rookPiece = this.board[info.rookFrom];
+            if (rookPiece) {
+              this.board[info.rookFrom] = null;
+              this.board[info.rookTo] = { ...rookPiece };
+            }
+          }
+
+          this.updateCastlingRights(move, movingPiece);
+
+          if (movingPiece.type === 'r') {
+            // already handled in updateCastlingRights
+          }
+          if (movingPiece.type === 'k') {
+            // already handled
+          }
+
+          this.lastMove = { from: move.from, to: move.to };
+          if (movingPiece.color === 'b') {
+            this.fullmoveNumber += 1;
+          }
+          this.turn = this.opponent(this.turn);
+        }
+
+        makeMove(move) {
+          const snapshot = this.createSnapshot();
+          this.executeMove(move);
+          this.history.push({ snapshot, move });
+          this.recordPosition();
+          return move;
+        }
+
+        undoLastMove() {
+          if (!this.history.length) return;
+          const currentKey = this.getRepetitionKey();
+          const count = this.positionCounts.get(currentKey);
+          if (count) {
+            if (count <= 1) this.positionCounts.delete(currentKey);
+            else this.positionCounts.set(currentKey, count - 1);
+          }
+          const { snapshot } = this.history.pop();
+          this.restoreSnapshot(snapshot);
+        }
+
+        generateMoves(color = this.turn) {
+          const pseudoMoves = [];
+          for (let i = 0; i < 64; i++) {
+            const piece = this.board[i];
+            if (!piece || piece.color !== color) continue;
+            switch (piece.type) {
+              case 'p':
+                this.addPawnMoves(i, piece, pseudoMoves);
+                break;
+              case 'n':
+                this.addKnightMoves(i, piece, pseudoMoves);
+                break;
+              case 'b':
+                this.addSlidingMoves(i, piece, pseudoMoves, BISHOP_DIRS);
+                break;
+              case 'r':
+                this.addSlidingMoves(i, piece, pseudoMoves, ROOK_DIRS);
+                break;
+              case 'q':
+                this.addSlidingMoves(i, piece, pseudoMoves, QUEEN_DIRS);
+                break;
+              case 'k':
+                this.addKingMoves(i, piece, pseudoMoves);
+                break;
+              default:
+                break;
+            }
+          }
+          const legalMoves = [];
+          for (const move of pseudoMoves) {
+            const snapshot = this.createSnapshot();
+            this.executeMove(move);
+            if (!this.inCheck(color)) {
+              legalMoves.push(move);
+            }
+            this.restoreSnapshot(snapshot);
+          }
+          return legalMoves;
+        }
+
+        addPawnMoves(from, piece, moves) {
+          const direction = piece.color === 'w' ? -8 : 8;
+          const startRank = piece.color === 'w' ? 6 : 1;
+          const promotionRank = piece.color === 'w' ? 0 : 7;
+          const forwardOne = from + direction;
+          if (isOnBoard(forwardOne) && !this.board[forwardOne]) {
+            if (Math.floor(forwardOne / 8) === promotionRank) {
+              ['q','r','b','n'].forEach(promo => {
+                moves.push(this.createMove(from, forwardOne, piece, { promotion: promo }));
+              });
+            } else {
+              moves.push(this.createMove(from, forwardOne, piece));
+              if (Math.floor(from / 8) === startRank) {
+                const forwardTwo = from + direction * 2;
+                if (isOnBoard(forwardTwo) && !this.board[forwardTwo]) {
+                  moves.push(this.createMove(from, forwardTwo, piece, {
+                    doublePawn: true,
+                    enPassantTarget: from + direction
+                  }));
+                }
+              }
+            }
+          }
+          const captureOffsets = piece.color === 'w' ? [-9, -7] : [9, 7];
+          captureOffsets.forEach(offset => {
+            const target = from + offset;
+            if (!isOnBoard(target)) return;
+            const fromFile = from % 8;
+            const toFile = target % 8;
+            if (Math.abs(toFile - fromFile) !== 1) return;
+            const targetPiece = this.board[target];
+            const isPromotion = Math.floor(target / 8) === promotionRank;
+            if (targetPiece && targetPiece.color === this.opponent(piece.color)) {
+              if (isPromotion) {
+                ['q','r','b','n'].forEach(promo => {
+                  moves.push(this.createMove(from, target, piece, {
+                    captured: targetPiece,
+                    promotion: promo
+                  }));
+                });
+              } else {
+                moves.push(this.createMove(from, target, piece, { captured: targetPiece }));
+              }
+            } else if (this.enPassant !== null && this.enPassant === target) {
+              const captureIndex = target + (piece.color === 'w' ? 8 : -8);
+              moves.push(this.createMove(from, target, piece, {
+                enPassantCapture: true,
+                captured: { type: 'p', color: this.opponent(piece.color) },
+                capturedSquare: captureIndex
+              }));
+            }
+          });
+        }
+
+        addKnightMoves(from, piece, moves) {
+          KNIGHT_OFFSETS.forEach(offset => {
+            const target = from + offset;
+            if (!isOnBoard(target)) return;
+            const rowDiff = Math.abs(Math.floor(target / 8) - Math.floor(from / 8));
+            const colDiff = Math.abs((target % 8) - (from % 8));
+            if (!((rowDiff === 2 && colDiff === 1) || (rowDiff === 1 && colDiff === 2))) return;
+            const targetPiece = this.board[target];
+            if (!targetPiece || targetPiece.color !== piece.color) {
+              moves.push(this.createMove(from, target, piece, targetPiece ? { captured: targetPiece } : {}));
+            }
+          });
+        }
+
+        addSlidingMoves(from, piece, moves, directions) {
+          directions.forEach(dir => {
+            let current = from;
+            while (true) {
+              if (isEdgeBlocked(current, dir)) break;
+              const next = current + dir;
+              if (!isOnBoard(next)) break;
+              const targetPiece = this.board[next];
+              if (!targetPiece) {
+                moves.push(this.createMove(from, next, piece));
+                current = next;
+                continue;
+              }
+              if (targetPiece.color !== piece.color) {
+                moves.push(this.createMove(from, next, piece, { captured: targetPiece }));
+              }
+              break;
+            }
+          });
+        }
+
+        addKingMoves(from, piece, moves) {
+          const offsets = [-9,-8,-7,-1,1,7,8,9];
+          offsets.forEach(offset => {
+            const target = from + offset;
+            if (!isOnBoard(target)) return;
+            const rowDiff = Math.abs(Math.floor(target / 8) - Math.floor(from / 8));
+            const colDiff = Math.abs((target % 8) - (from % 8));
+            if (rowDiff > 1 || colDiff > 1) return;
+            const targetPiece = this.board[target];
+            if (!targetPiece || targetPiece.color !== piece.color) {
+              moves.push(this.createMove(from, target, piece, targetPiece ? { captured: targetPiece } : {}));
+            }
+          });
+          this.addCastlingMoves(from, piece, moves);
+        }
+
+        addCastlingMoves(from, piece, moves) {
+          if (piece.type !== 'k') return;
+          const color = piece.color;
+          const options = CASTLING_PATHS[color];
+          const enemy = this.opponent(color);
+          ['k','q'].forEach(side => {
+            if (!this.castling[color][side]) return;
+            const info = options[side];
+            const rookPiece = this.board[info.rookFrom];
+            if (!rookPiece || rookPiece.type !== 'r' || rookPiece.color !== color) return;
+            const pathClear = info.emptySquares.every(index => !this.board[index]);
+            if (!pathClear) return;
+            const safe = [from, ...info.safeSquares].every(square => !this.isSquareAttacked(square, enemy));
+            if (!safe) return;
+            moves.push(this.createMove(from, info.kingTo, piece, { castle: side }));
+          });
+        }
+
+        createMove(from, to, piece, options = {}) {
+          return {
+            from,
+            to,
+            fromSquare: indexToSquare(from),
+            toSquare: indexToSquare(to),
+            piece: piece.type,
+            color: piece.color,
+            promotion: options.promotion || null,
+            flags: {
+              capture: Boolean(options.captured) || Boolean(options.enPassantCapture),
+              promotion: Boolean(options.promotion),
+              doublePawn: Boolean(options.doublePawn),
+              enPassantCapture: Boolean(options.enPassantCapture),
+              castle: options.castle || null
+            },
+            capturedSquare: options.capturedSquare ?? null,
+            enPassantTarget: options.enPassantTarget ?? null,
+            capturedPiece: options.captured ? clonePiece(options.captured) : null
+          };
+        }
+
+        findKing(color) {
+          for (let i = 0; i < 64; i++) {
+            const piece = this.board[i];
+            if (piece && piece.type === 'k' && piece.color === color) {
+              return i;
+            }
+          }
+          return -1;
+        }
+
+        controlsSquare(from, piece, target) {
+          switch (piece.type) {
+            case 'p': {
+              const offsets = piece.color === 'w' ? [-9, -7] : [9, 7];
+              for (const offset of offsets) {
+                const attack = from + offset;
+                if (!isOnBoard(attack)) continue;
+                if (Math.abs((from % 8) - (attack % 8)) !== 1) continue;
+                if (attack === target) return true;
+              }
+              break;
+            }
+            case 'n': {
+              const rowDiff = Math.abs(Math.floor(target / 8) - Math.floor(from / 8));
+              const colDiff = Math.abs((target % 8) - (from % 8));
+              if (!((rowDiff === 2 && colDiff === 1) || (rowDiff === 1 && colDiff === 2))) return false;
+              return true;
+            }
+            case 'b':
+            case 'r':
+            case 'q': {
+              const directions = piece.type === 'b' ? BISHOP_DIRS : piece.type === 'r' ? ROOK_DIRS : QUEEN_DIRS;
+              for (const dir of directions) {
+                let current = from;
+                while (true) {
+                  if (isEdgeBlocked(current, dir)) break;
+                  current += dir;
+                  if (!isOnBoard(current)) break;
+                  if (current === target) return true;
+                  if (this.board[current]) break;
+                }
+              }
+              break;
+            }
+            case 'k': {
+              const rowDiff = Math.abs(Math.floor(target / 8) - Math.floor(from / 8));
+              const colDiff = Math.abs((target % 8) - (from % 8));
+              return rowDiff <= 1 && colDiff <= 1;
+            }
+            default:
+              break;
+          }
+          return false;
+        }
+
+        isSquareAttacked(squareIndex, byColor) {
+          for (let i = 0; i < 64; i++) {
+            const piece = this.board[i];
+            if (!piece || piece.color !== byColor) continue;
+            if (this.controlsSquare(i, piece, squareIndex)) {
+              if (piece.type === 'p') {
+                const expected = piece.color === 'w' ? i - 9 === squareIndex || i - 7 === squareIndex : i + 9 === squareIndex || i + 7 === squareIndex;
+                if (!expected) continue;
+              }
+              return true;
+            }
+          }
+          return false;
+        }
+
+        inCheck(color) {
+          const kingSquare = this.findKing(color);
+          if (kingSquare === -1) return false;
+          return this.isSquareAttacked(kingSquare, this.opponent(color));
+        }
+
+        hasInsufficientMaterial() {
+          const pieces = [];
+          this.board.forEach((piece, index) => {
+            if (piece) pieces.push({ piece, index });
+          });
+          const nonKings = pieces.filter(({ piece }) => piece.type !== 'k');
+          if (!nonKings.length) return true;
+          if (nonKings.length === 1) {
+            const type = nonKings[0].piece.type;
+            if (type === 'n' || type === 'b') return true;
+          }
+          if (nonKings.length === 2) {
+            const bishops = nonKings.filter(({ piece }) => piece.type === 'b');
+            if (bishops.length === 2) {
+              const sameColorSquares = bishops.every(({ index }) => isLightSquare(index) === isLightSquare(bishops[0].index));
+              if (sameColorSquares) return true;
+            }
+          }
+          return false;
+        }
+
+        getGameState() {
+          const legalMoves = this.generateMoves();
+          const inCheck = this.inCheck(this.turn);
+          if (!legalMoves.length) {
+            if (inCheck) {
+              return { status: 'checkmate', winner: this.opponent(this.turn) };
+            }
+            return { status: 'stalemate' };
+          }
+          if (this.halfmoveClock >= 100) {
+            return { status: 'fiftyMove' };
+          }
+          if (this.isThreefoldRepetition()) {
+            return { status: 'threefold' };
+          }
+          if (this.hasInsufficientMaterial()) {
+            return { status: 'insufficient' };
+          }
+          return { status: 'ongoing', check: inCheck };
+        }
+
+        evaluate() {
+          let score = 0;
+          for (const piece of this.board) {
+            if (!piece) continue;
+            const value = PIECE_VALUES[piece.type] || 0;
+            score += piece.color === 'w' ? value : -value;
+          }
+          return score;
+        }
+      }
+
+      const engine = new ChessEngine();
+
+      const state = {
+        orientation: 'white',
+        selectedSquare: null,
+        availableMoves: [],
+        lastMove: null,
+        mode: 'human',
+        difficulty: 'easy',
+        humanColor: 'w',
+        aiThinking: false,
+        aiTimeoutId: null,
+        moveHistory: [],
+        statusOverride: null,
+        statusTimeout: null
+      };
+
+      const boardEl = document.getElementById('board');
+      const statusEl = document.getElementById('status');
+      const turnEl = document.getElementById('turn');
+      const modeInfoEl = document.getElementById('modeInfo');
+      const moveListEl = document.getElementById('moveList');
+      const modeSelect = document.getElementById('modeSelect');
+      const aiControls = document.getElementById('aiControls');
+      const difficultySelect = document.getElementById('difficultySelect');
+      const humanColorSelect = document.getElementById('humanColorSelect');
+      const fenInput = document.getElementById('fenInput');
+      const copyFENBtn = document.getElementById('copyFEN');
+      const loadFENBtn = document.getElementById('loadFEN');
+      const flipBoardBtn = document.getElementById('flipBoard');
+      const resetGameBtn = document.getElementById('resetGame');
+      const howToPlayBtn = document.getElementById('howToPlay');
+      const modalBackdrop = document.getElementById('modalBackdrop');
+      const closeModalBtn = document.getElementById('closeModal');
+
+      modeSelect.addEventListener('change', handleModeChange);
+      difficultySelect.addEventListener('change', handleDifficultyChange);
+      humanColorSelect.addEventListener('change', handleHumanColorChange);
+      copyFENBtn.addEventListener('click', handleCopyFen);
+      loadFENBtn.addEventListener('click', handleLoadFen);
+      fenInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          handleLoadFen();
+        }
+      });
+      flipBoardBtn.addEventListener('click', handleFlipBoard);
+      resetGameBtn.addEventListener('click', handleResetGame);
+      howToPlayBtn.addEventListener('click', openModal);
+      closeModalBtn.addEventListener('click', closeModal);
+      modalBackdrop.addEventListener('click', event => {
+        if (event.target === modalBackdrop) closeModal();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && modalBackdrop.classList.contains('open')) {
+          closeModal();
+        }
+      });
+
+      function renderBoard() {
+        const indices = state.orientation === 'white'
+          ? [...Array(64).keys()]
+          : [...Array(64).keys()].reverse();
+
+        const highlightMap = new Map();
+        state.availableMoves.forEach(move => {
+          const entry = highlightMap.get(move.to) || { capture: false };
+          entry.capture = entry.capture || move.flags.capture;
+          highlightMap.set(move.to, entry);
+        });
+
+        boardEl.innerHTML = '';
+        indices.forEach(index => {
+          const square = document.createElement('div');
+          square.classList.add('square', ((Math.floor(index / 8) + (index % 8)) % 2 === 0) ? 'light' : 'dark');
+          square.dataset.index = index;
+          square.setAttribute('role', 'button');
+          square.tabIndex = 0;
+
+          if (state.selectedSquare === index) square.classList.add('selected');
+          if (state.lastMove && (state.lastMove.from === index || state.lastMove.to === index)) {
+            square.classList.add('last-move');
+          }
+          if (highlightMap.has(index)) {
+            square.classList.add(highlightMap.get(index).capture ? 'capture' : 'highlight');
+          }
+
+          const piece = engine.board[index];
+          if (piece) {
+            const glyph = document.createElement('span');
+            glyph.className = 'piece';
+            glyph.textContent = PIECE_UNICODE[piece.color][piece.type];
+            square.appendChild(glyph);
+          }
+
+          const file = FILES[index % 8];
+          const rank = 8 - Math.floor(index / 8);
+          square.setAttribute('aria-label', `${file}${rank} ${pieceDescription(piece)}`);
+
+          if (file === 'a') {
+            const coord = document.createElement('span');
+            coord.className = 'coords';
+            coord.textContent = rank;
+            square.appendChild(coord);
+          }
+          if (rank === 1) {
+            const label = document.createElement('span');
+            label.className = 'file-label';
+            label.textContent = file;
+            square.appendChild(label);
+          }
+
+          square.addEventListener('click', handleSquareClick);
+          square.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              handleSquareClick(event);
+            }
+          });
+
+          boardEl.appendChild(square);
+        });
+      }
+
+      function handleSquareClick(event) {
+        if (state.aiThinking) return;
+        const index = Number(event.currentTarget.dataset.index);
+        if (!Number.isInteger(index)) return;
+        const gameState = engine.getGameState();
+        if (gameState.status !== 'ongoing') return;
+        if (state.mode === 'ai' && state.humanColor !== engine.turn) return;
+
+        const piece = engine.board[index];
+        const currentTurn = engine.turn;
+
+        if (state.selectedSquare !== null) {
+          if (state.selectedSquare === index) {
+            state.selectedSquare = null;
+            state.availableMoves = [];
+            renderBoard();
+            return;
+          }
+          const matchingMoves = state.availableMoves.filter(move => move.to === index);
+          if (matchingMoves.length) {
+            let moveToPlay = matchingMoves[0];
+            if (matchingMoves.length > 1 && matchingMoves[0].flags.promotion) {
+              const selection = requestPromotionChoice(matchingMoves);
+              if (selection) moveToPlay = selection;
+            }
+            engine.makeMove(moveToPlay);
+            handlePostMove(moveToPlay, 'human');
+            return;
+          }
+          if (piece && piece.color === currentTurn) {
+            selectSquare(index);
+            return;
+          }
+          state.selectedSquare = null;
+          state.availableMoves = [];
+          renderBoard();
+          return;
+        }
+
+        if (piece && piece.color === currentTurn) {
+          selectSquare(index);
+        }
+      }
+
+      function selectSquare(index) {
+        const moves = engine.generateMoves().filter(move => move.from === index);
+        state.selectedSquare = moves.length ? index : null;
+        state.availableMoves = moves;
+        renderBoard();
+      }
+
+      function handlePostMove(move, actor = 'human') {
+        state.lastMove = { from: move.from, to: move.to };
+        state.selectedSquare = null;
+        state.availableMoves = [];
+
+        const nextMoves = engine.generateMoves();
+        const opponentInCheck = engine.inCheck(engine.turn);
+        const mate = opponentInCheck && nextMoves.length === 0;
+        const stalemate = !opponentInCheck && nextMoves.length === 0;
+        const notation = formatMove(move, {
+          check: opponentInCheck && !mate,
+          mate,
+          draw: stalemate
+        });
+        const ply = state.moveHistory.length + 1;
+        const moveNumber = Math.ceil(ply / 2);
+        const prefix = move.color === 'w' ? `${moveNumber}.` : `${moveNumber}...`;
+        state.moveHistory.push(`${prefix} ${notation}`);
+
+        renderBoard();
+        updateMoveList();
+        syncFenField();
+        updateStatusPanel();
+
+        if (state.mode === 'ai' && actor === 'human') {
+          maybeTriggerAIMove();
+        }
+      }
+
+      function requestPromotionChoice(promoMoves) {
+        const options = [...new Set(promoMoves.map(move => move.promotion.toUpperCase()))];
+        const response = window.prompt(`Promote to (${options.join('/')})`, 'Q');
+        if (!response) {
+          return promoMoves.find(move => move.promotion === 'q') || promoMoves[0];
+        }
+        const normalized = response.trim().toLowerCase()[0];
+        return promoMoves.find(move => move.promotion === normalized) || promoMoves.find(move => move.promotion === 'q') || promoMoves[0];
+      }
+
+      function updateMoveList() {
+        moveListEl.innerHTML = '';
+        if (!state.moveHistory.length) {
+          const placeholder = document.createElement('div');
+          placeholder.className = 'move';
+          placeholder.style.opacity = '0.65';
+          placeholder.textContent = 'No moves yet';
+          moveListEl.appendChild(placeholder);
+          return;
+        }
+        state.moveHistory.forEach(entry => {
+          const div = document.createElement('div');
+          div.className = 'move';
+          div.textContent = entry;
+          moveListEl.appendChild(div);
+        });
+        moveListEl.scrollTop = moveListEl.scrollHeight;
+      }
+
+      function updateStatusPanel() {
+        const gameState = engine.getGameState();
+        let statusText;
+
+        if (state.statusOverride) {
+          statusText = state.statusOverride;
+        } else if (state.aiThinking) {
+          statusText = 'Status: AI is thinking...';
+        } else {
+          switch (gameState.status) {
+            case 'ongoing':
+              statusText = gameState.check ? 'Status: Check!' : 'Status: In progress';
+              break;
+            case 'checkmate':
+              statusText = `Status: Checkmate! ${gameState.winner === 'w' ? 'White' : 'Black'} wins.`;
+              break;
+            case 'stalemate':
+              statusText = 'Status: Draw by stalemate.';
+              break;
+            case 'fiftyMove':
+              statusText = 'Status: Draw (fifty-move rule).';
+              break;
+            case 'threefold':
+              statusText = 'Status: Draw (threefold repetition).';
+              break;
+            case 'insufficient':
+              statusText = 'Status: Draw (insufficient material).';
+              break;
+            default:
+              statusText = 'Status: Ready';
+              break;
+          }
+        }
+        statusEl.textContent = statusText;
+
+        if (gameState.status === 'checkmate') {
+          turnEl.textContent = `Winner: ${gameState.winner === 'w' ? 'White' : 'Black'}`;
+        } else if (['stalemate','fiftyMove','threefold','insufficient'].includes(gameState.status)) {
+          turnEl.textContent = 'Turn: —';
+        } else {
+          turnEl.textContent = `Turn: ${engine.turn === 'w' ? 'White' : 'Black'}`;
+        }
+      }
+
+      function updateModeInfo() {
+        if (state.mode === 'human') {
+          modeInfoEl.textContent = 'Mode: Human vs Human';
+        } else {
+          const difficulty = difficultySelect.options[difficultySelect.selectedIndex].textContent;
+          const colorLabel = state.humanColor === 'w' ? 'White' : 'Black';
+          modeInfoEl.textContent = `Mode: Human vs AI • ${difficulty} • You play ${colorLabel}`;
+        }
+      }
+
+      function handleModeChange() {
+        state.mode = modeSelect.value;
+        aiControls.hidden = state.mode !== 'ai';
+        state.selectedSquare = null;
+        state.availableMoves = [];
+        cancelAi();
+        updateModeInfo();
+        renderBoard();
+        maybeTriggerAIMove();
+      }
+
+      function handleDifficultyChange() {
+        state.difficulty = difficultySelect.value;
+        updateModeInfo();
+        if (state.mode === 'ai') {
+          cancelAi();
+          maybeTriggerAIMove();
+        }
+      }
+
+      function handleHumanColorChange() {
+        state.humanColor = humanColorSelect.value;
+        updateModeInfo();
+        if (state.mode === 'ai') {
+          cancelAi();
+          maybeTriggerAIMove();
+        }
+      }
+
+      async function handleCopyFen() {
+        const fen = engine.getFen();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(fen);
+            setTemporaryStatus('Status: FEN copied to clipboard.');
+            return;
+          } catch {
+            // fall through to fallback
+          }
+        }
+        try {
+          fenInput.select();
+          document.execCommand('copy');
+          fenInput.blur();
+          setTemporaryStatus('Status: FEN copied.');
+        } catch {
+          setTemporaryStatus('Status: Clipboard unavailable.');
+        }
+      }
+
+      function handleLoadFen() {
+        const fen = fenInput.value.trim();
+        if (!fen) {
+          setTemporaryStatus('Status: Please enter a FEN string.');
+          return;
+        }
+        try {
+          cancelAi();
+          engine.load(fen);
+          state.moveHistory = [];
+          state.lastMove = null;
+          state.selectedSquare = null;
+          state.availableMoves = [];
+          renderBoard();
+          updateMoveList();
+          syncFenField();
+          updateStatusPanel();
+          setTemporaryStatus('Status: Position loaded.');
+          maybeTriggerAIMove();
+        } catch (error) {
+          setTemporaryStatus(`Status: Invalid FEN (${error.message}).`);
+        }
+      }
+
+      function handleFlipBoard() {
+        state.orientation = state.orientation === 'white' ? 'black' : 'white';
+        renderBoard();
+      }
+
+      function handleResetGame() {
+        cancelAi();
+        engine.reset();
+        state.moveHistory = [];
+        state.lastMove = null;
+        state.selectedSquare = null;
+        state.availableMoves = [];
+        renderBoard();
+        updateMoveList();
+        syncFenField();
+        updateStatusPanel();
+        setTemporaryStatus('Status: Game reset.');
+        maybeTriggerAIMove();
+      }
+
+      function openModal() {
+        modalBackdrop.classList.add('open');
+      }
+
+      function closeModal() {
+        modalBackdrop.classList.remove('open');
+      }
+
+      function cancelAi() {
+        if (state.aiTimeoutId !== null) {
+          clearTimeout(state.aiTimeoutId);
+          state.aiTimeoutId = null;
+        }
+        if (state.aiThinking) {
+          state.aiThinking = false;
+        }
+        updateStatusPanel();
+      }
+
+      function maybeTriggerAIMove() {
+        if (state.mode !== 'ai') return;
+        const aiColor = state.humanColor === 'w' ? 'b' : 'w';
+        const gameState = engine.getGameState();
+        if (gameState.status !== 'ongoing') return;
+        if (engine.turn !== aiColor) return;
+        if (state.aiThinking) return;
+
+        state.aiThinking = true;
+        updateStatusPanel();
+
+        const delayMap = { easy: 250, medium: 500, hard: 800 };
+        const delay = delayMap[state.difficulty] ?? 400;
+        const jitter = Math.random() * 200;
+
+        state.aiTimeoutId = setTimeout(() => {
+          let move = null;
+          try {
+            move = chooseAIMove(aiColor);
+          } catch (error) {
+            console.error('AI move error:', error);
+            setTemporaryStatus('Status: AI move failed.');
+          }
+          state.aiThinking = false;
+          state.aiTimeoutId = null;
+          if (move) {
+            engine.makeMove(move);
+            handlePostMove(move, 'ai');
+          } else {
+            updateStatusPanel();
+          }
+        }, delay + jitter);
+      }
+
+      function chooseAIMove(aiColor) {
+        const moves = engine.generateMoves();
+        if (!moves.length) return null;
+        if (state.difficulty === 'easy') {
+          return moves[Math.floor(Math.random() * moves.length)];
+        }
+        if (state.difficulty === 'medium') {
+          return pickGreedyMove(moves, aiColor);
+        }
+        return pickMinimaxMove(moves, aiColor, 3);
+      }
+
+      function pickGreedyMove(moves, aiColor) {
+        let bestScore = -Infinity;
+        const bestMoves = [];
+        for (const move of moves) {
+          const snapshot = engine.createSnapshot();
+          engine.executeMove(move);
+          const score = evaluateForColor(aiColor);
+          engine.restoreSnapshot(snapshot);
+          if (score > bestScore + 0.01) {
+            bestScore = score;
+            bestMoves.length = 0;
+            bestMoves.push(move);
+          } else if (Math.abs(score - bestScore) <= 0.01) {
+            bestMoves.push(move);
+          }
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      }
+
+      function pickMinimaxMove(moves, aiColor, depth) {
+        let bestValue = -Infinity;
+        const bestMoves = [];
+        for (const move of moves) {
+          const snapshot = engine.createSnapshot();
+          engine.executeMove(move);
+          const value = minimax(engine, depth - 1, -Infinity, Infinity, aiColor);
+          engine.restoreSnapshot(snapshot);
+          if (value > bestValue + 1e-6) {
+            bestValue = value;
+            bestMoves.length = 0;
+            bestMoves.push(move);
+          } else if (Math.abs(value - bestValue) <= 1e-6) {
+            bestMoves.push(move);
+          }
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      }
+
+      function minimax(engineInstance, depth, alpha, beta, aiColor) {
+        const legalMoves = engineInstance.generateMoves();
+        if (depth === 0 || !legalMoves.length) {
+          return evaluateLeaf(engineInstance, aiColor, legalMoves);
+        }
+        const maximizing = engineInstance.turn === aiColor;
+        let bestValue = maximizing ? -Infinity : Infinity;
+
+        for (const move of legalMoves) {
+          const snapshot = engineInstance.createSnapshot();
+          engineInstance.executeMove(move);
+          const value = minimax(engineInstance, depth - 1, alpha, beta, aiColor);
+          engineInstance.restoreSnapshot(snapshot);
+
+          if (maximizing) {
+            if (value > bestValue) bestValue = value;
+            alpha = Math.max(alpha, value);
+          } else {
+            if (value < bestValue) bestValue = value;
+            beta = Math.min(beta, value);
+          }
+          if (beta <= alpha) break;
+        }
+        return bestValue;
+      }
+
+      function evaluateLeaf(engineInstance, aiColor, legalMoves) {
+        if (!legalMoves.length) {
+          if (engineInstance.inCheck(engineInstance.turn)) {
+            return engineInstance.turn === aiColor ? -Infinity : Infinity;
+          }
+          return 0;
+        }
+        if (engineInstance.halfmoveClock >= 100 || engineInstance.hasInsufficientMaterial()) {
+          return 0;
+        }
+        return evaluateForColor(aiColor);
+      }
+
+      function evaluateForColor(color) {
+        const score = engine.evaluate();
+        return color === 'w' ? score : -score;
+      }
+
+      function formatMove(move, { check = false, mate = false, draw = false } = {}) {
+        if (move.flags.castle === 'k') return mate ? 'O-O#' : check ? 'O-O+' : 'O-O';
+        if (move.flags.castle === 'q') return mate ? 'O-O-O#' : check ? 'O-O-O+' : 'O-O-O';
+        const pieceLetter = move.piece === 'p' ? '' : PIECE_LETTERS[move.piece] || move.piece.toUpperCase();
+        const captureSymbol = move.flags.capture ? 'x' : '→';
+        let notation;
+        if (move.piece === 'p' && !move.flags.capture) {
+          notation = `${move.fromSquare}${captureSymbol}${move.toSquare}`;
+        } else if (move.piece === 'p') {
+          notation = `${move.fromSquare}${captureSymbol}${move.toSquare}`;
+        } else {
+          notation = `${pieceLetter} ${move.fromSquare}${captureSymbol}${move.toSquare}`;
+        }
+        if (move.promotion) {
+          notation += `=${move.promotion.toUpperCase()}`;
+        }
+        if (mate) notation += '#';
+        else if (check) notation += '+';
+        else if (draw) notation += ' (=)';
+        return notation.trim();
+      }
+
+      function pieceDescription(piece) {
+        if (!piece) return 'empty square';
+        return `${piece.color === 'w' ? 'White' : 'Black'} ${PIECE_NAMES[piece.type]}`;
+      }
+
+      function syncFenField() {
+        fenInput.value = engine.getFen();
+      }
+
+      function setTemporaryStatus(message, duration = 2200) {
+        if (state.statusTimeout) {
+          clearTimeout(state.statusTimeout);
+          state.statusTimeout = null;
+        }
+        state.statusOverride = message;
+        updateStatusPanel();
+        state.statusTimeout = setTimeout(() => {
+          state.statusOverride = null;
+          updateStatusPanel();
+        }, duration);
+      }
+
+      function initialRender() {
+        state.mode = modeSelect.value;
+        state.difficulty = difficultySelect.value;
+        state.humanColor = humanColorSelect.value;
+        aiControls.hidden = state.mode !== 'ai';
+        syncFenField();
+        updateModeInfo();
+        renderBoard();
+        updateMoveList();
+        updateStatusPanel();
+      }
+
+      initialRender();
+    })();
+  </script>
+</body>
+</html>
